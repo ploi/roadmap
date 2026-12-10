@@ -12,7 +12,7 @@
         "filament/spatie-laravel-tags-plugin": "^5.0",
         "graham-campbell/github": "^13",
         "guzzlehttp/guzzle": "^7.2",
-        "intervention/image": "^2.7.2",
+        "intervention/image": "^3.11",
         "lara-zeus/spatie-translatable": "^2.0",
         "laravel/fortify": "*",
         "laravel/framework": "^12.0",
