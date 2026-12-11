@@ -4,12 +4,13 @@ namespace App\Services;
 
 use Illuminate\Support\Str;
 use App\Settings\ColorSettings;
-use Intervention\Image\Facades\Image;
+use Intervention\Image\ImageManager;
+use Intervention\Image\Typography\FontFactory;
+use Intervention\Image\Interfaces\ImageInterface;
+use Intervention\Image\Geometry\Factories\PolygonFactory;
 
 class OgImageGenerator
 {
-    private const DEFAULT_POLYGON_POINTS = [1200, 200, 1200, 630, 825, 630];
-
     private string  $title;
     private ?string $subject     = null;
     private ?string $description = null;
@@ -87,11 +88,9 @@ class OgImageGenerator
             return $generated;
         }
 
-        if ($this->templateFile) {
-            $image = Image::make($this->templateFile);
-        } else {
-            $image = Image::canvas(1200, 627, '#ffffff');
-        }
+        $image = $this->templateFile
+            ? ImageManager::gd()->read($this->templateFile)
+            : ImageManager::gd()->create(1200, 627)->fill('#ffffff');
 
         $y = 270;
 
@@ -102,39 +101,49 @@ class OgImageGenerator
         $brandingColors = $this->getBrandingColors();
 
         if ($this->subject) {
-            $image->text(wordwrap($this->subject, 22, PHP_EOL), 78, $y - 65, static function ($font) use ($brandingColors) {
-                $font->file(public_path('fonts/Lexend-Bold.ttf'));
-                $font->size(25);
-                $font->color($brandingColors->shades['brand-500']);
-            });
+            $this->drawText($image, wordwrap($this->subject, 22, PHP_EOL), 78, $y - 65, 'Lexend-Bold.ttf', 25, $brandingColors->shades['brand-500']);
         }
 
-        $image->text(Str::limit($this->title, 28), 75, $y, static function ($font) {
-            $font->file(public_path('fonts/Lexend-Bold.ttf'));
-            $font->size(60);
-            $font->color('#000');
-        });
+        $this->drawText($image, Str::limit($this->title, 28), 75, $y, 'Lexend-Bold.ttf', 60, '#000');
 
         if ($this->description) {
-            $image->text(wordwrap($this->description, 35, PHP_EOL), 75, $y + 60, static function ($font) {
-                $font->file(public_path('fonts/Lexend-SemiBold.ttf'));
-                $font->size(30);
-                $font->color('#000');
-            });
+            $this->drawText($image, wordwrap($this->description, 35, PHP_EOL), 75, $y + 60, 'Lexend-SemiBold.ttf', 30, '#000');
         }
 
         if ($this->polygonEnabled) {
-            $image->polygon(
-                $this->polygonPoints ?? self::DEFAULT_POLYGON_POINTS,
-                static function ($draw) use ($brandingColors) {
-                    $draw->background($brandingColors->shades['brand-100']);
+            $bottomRightTriangle = [1200, 200, 1200, 630, 825, 630];
+            $polygonPoints       = $this->polygonPoints ?? $bottomRightTriangle;
+
+            $image->drawPolygon(static function (PolygonFactory $polygon) use ($polygonPoints, $brandingColors) {
+                foreach (array_chunk($polygonPoints, 2) as [$x, $y]) {
+                    $polygon->point($x, $y);
                 }
-            );
+
+                $polygon->background($brandingColors->shades['brand-100']);
+            });
         }
 
-        $image->save($generated->getStoragePath());
+        $image->save($generated->getStoragePath(), quality: 90);
 
         return $generated;
+    }
+
+    /**
+     * Draws each line on its own baseline, spaced like the GD line breaks the
+     * images were drawn with before, because Intervention Image aligns a text
+     * block by its bottom edge and would grow it upwards over the title.
+     */
+    protected function drawText(ImageInterface $image, string $text, int $x, int $baseline, string $fontFile, int $size, string $color): void
+    {
+        $lineSpacing = $size * 1.05;
+
+        foreach (explode(PHP_EOL, $text) as $lineNumber => $line) {
+            $image->text($line, $x, $baseline + (int) round($lineNumber * $lineSpacing), static function (FontFactory $font) use ($fontFile, $size, $color) {
+                $font->file(public_path("fonts/{$fontFile}"));
+                $font->size($size);
+                $font->color($color);
+            });
+        }
     }
 
     protected function getBrandingColors(): Tailwind
