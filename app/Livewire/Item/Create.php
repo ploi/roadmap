@@ -47,6 +47,20 @@ class Create extends Component implements HasForms
 
     public function submit()
     {
+        if (!auth()->check()) {
+            return redirect()->route('login');
+        }
+
+        if (auth()->user()->needsToVerifyEmail()) {
+            Notification::make('must_verify')
+                ->title(trans('auth.verify-email'))
+                ->body(trans('auth.verify-email-helper-text'))
+                ->danger()
+                ->send();
+
+            return redirect()->route('verification.notice');
+        }
+
         if (!$this->board->canUsersCreateItem()) {
             Notification::make('items')
                 ->title('Items')

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Item;
+use App\Models\User;
 use App\Models\Vote;
 use App\Models\Board;
 use Livewire\Livewire;
@@ -47,7 +48,61 @@ test('A user can submit a new item via the board page', function () {
     Mail::assertQueued(ItemHasBeenCreatedEmail::class);
 });
 
+test('a guest is redirected to login when submitting an item via the board page', function () {
+    Livewire::test(Create::class, ['project' => $this->project, 'board' => $this->board])
+        ->set('title', 'An example title')
+        ->set('content', 'The content of an item.')
+        ->call('submit')
+        ->assertRedirect(route('login'));
+
+    assertDatabaseCount(Item::class, 0);
+    Mail::assertNothingQueued();
+});
+
+test('an unverified user is redirected to verify their email when submitting an item via the board page', function () {
+    app(GeneralSettings::class)->users_must_verify_email = true;
+    createAndLoginUser(user: User::factory()->unverified()->create());
+
+    Livewire::test(Create::class, ['project' => $this->project, 'board' => $this->board])
+        ->set('title', 'An example title')
+        ->set('content', 'The content of an item.')
+        ->call('submit')
+        ->assertRedirect(route('verification.notice'));
+
+    assertDatabaseCount(Item::class, 0);
+    Mail::assertNothingQueued();
+});
+
+test('an unverified user can submit an item via the board page when verification is not required', function () {
+    app(GeneralSettings::class)->users_must_verify_email = false;
+    $user = createAndLoginUser(user: User::factory()->unverified()->create());
+
+    Livewire::test(Create::class, ['project' => $this->project, 'board' => $this->board])
+        ->set('title', 'An example title')
+        ->set('content', 'The content of an item.')
+        ->call('submit');
+
+    assertDatabaseHas(Item::class, ['title' => 'An example title', 'user_id' => $user->id]);
+});
+
+test('a guest sees a login link instead of the item form', function () {
+    Livewire::test(Create::class, ['project' => $this->project, 'board' => $this->board])
+        ->assertSee(trans('items.login_to_submit_item'))
+        ->assertDontSeeHtml('wire:submit="submit"');
+});
+
+test('an unverified user sees the verification notice instead of the item form', function () {
+    app(GeneralSettings::class)->users_must_verify_email = true;
+    createAndLoginUser(user: User::factory()->unverified()->create());
+
+    Livewire::test(Create::class, ['project' => $this->project, 'board' => $this->board])
+        ->assertSee(trans('auth.verify-notice'))
+        ->assertDontSeeHtml('wire:submit="submit"');
+});
+
 test('validation rules are enforced when creating an item', function () {
+    createAndLoginUser();
+
     Livewire::test(Create::class, ['project' => $this->project, 'board' => $this->board])
         ->set('title', '')
         ->set('content', '')
