@@ -15,6 +15,16 @@ it('can generate an username upon user creation', function () {
         ->toBe(Str::slug($user->name));
 });
 
+it('gives every user with the same name a different username', function () {
+    $usernames = collect(range(1, 3))->map(fn () => createUser(['name' => 'Jane Doe'])->fresh()->username);
+
+    expect($usernames->all())->toBe(['jane-doe', 'jane-doe-2', 'jane-doe-3']);
+});
+
+it('falls back to a generic username when the name has no usable characters', function () {
+    expect(createUser(['name' => '!!!'])->fresh()->username)->toBe('user');
+});
+
 it('can create an admin user', function () {
     $user = createUser(['role' => UserRole::Admin]);
 

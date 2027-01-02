@@ -174,10 +174,27 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, MustVerif
         $vote->update(['subscribed' => !$vote->subscribed]);
     }
 
+    /**
+     * Mentions and profile links identify a user by username, so users with the same name each get their own.
+     */
+    private static function generateUniqueUsername(string $name): string
+    {
+        $baseUsername = Str::slug($name) ?: 'user';
+        $username = $baseUsername;
+        $suffix = 2;
+
+        while (self::query()->where('username', $username)->exists()) {
+            $username = "{$baseUsername}-{$suffix}";
+            $suffix++;
+        }
+
+        return $username;
+    }
+
     public static function booted()
     {
         static::creating(function (self $user) {
-            $user->username = Str::slug($user->name);
+            $user->username = self::generateUniqueUsername($user->name);
             $user->notification_settings = [
                 'receive_mention_notifications',
                 'receive_comment_reply_notifications',

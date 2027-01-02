@@ -20,7 +20,14 @@ class RecentMentions extends Component implements HasTable, HasForms, HasActions
     public function table(Table $table): Table
     {
         return $table
-            ->query(auth()->user()->mentions()->latest('mentions.created_at')->getQuery())
+            ->query(
+                auth()->user()
+                    ->mentions()
+                    ->when(! auth()->user()->hasAdminAccess(), fn ($query) => $query->public())
+                    ->whereHas('item', fn ($query) => $query->visibleForCurrentUser())
+                    ->latest('mentions.created_at')
+                    ->getQuery()
+            )
             ->columns([
                 TextColumn::make('content')->wrap()->label(trans('table.content'))->searchable(),
                 TextColumn::make('item.title')->label(trans('table.title'))->searchable(),

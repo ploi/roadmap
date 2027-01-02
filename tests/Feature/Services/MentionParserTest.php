@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\User;
+use App\Enums\UserRole;
 use App\Services\MentionParser;
 
 function parseMentions(string $content): array
@@ -52,6 +54,22 @@ test('a name shared by several users is not linked', function () {
     expect($result['content'])->toBe('@Jane Doe')
         ->and($result['users'])->toBeEmpty();
 });
+
+test('a username that was already shared goes to staff first and then to the oldest account', function (UserRole $role, int $expectedIndex) {
+    $users = [
+        createUser(['name' => 'Jane Doe']),
+        createUser(['name' => 'Jane Doe', 'role' => $role]),
+        createUser(['name' => 'Jane Doe']),
+    ];
+
+    User::query()->update(['username' => 'jane-doe']);
+
+    expect(parseMentions('@jane-doe')['users']->pluck('id')->all())->toBe([$users[$expectedIndex]->id]);
+})->with([
+    'admin' => [UserRole::Admin, 1],
+    'employee' => [UserRole::Employee, 1],
+    'no staff' => [UserRole::User, 0],
+]);
 
 test('mentions in code and existing links are left untouched', function () {
     createUser(['name' => 'Alex Bouma']);

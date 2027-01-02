@@ -107,6 +107,9 @@ class MentionParser
     }
 
     /**
+     * Older accounts can still share a username. That username then belongs to staff first and to the oldest
+     * account second, so a newer account can't take over the mentions of an existing user.
+     *
      * @param  Collection<int, string>  $normalizedCandidates
      * @return array{0: Collection<string, User>, 1: Collection<string, Collection<int, User>>}
      */
@@ -118,7 +121,10 @@ class MentionParser
             ->get();
 
         return [
-            $users->keyBy(fn (User $user) => $this->normalize($user->username)),
+            $users
+                ->sortBy(fn (User $user) => [! $user->hasAdminAccess(), $user->id])
+                ->unique(fn (User $user) => $this->normalize($user->username))
+                ->keyBy(fn (User $user) => $this->normalize($user->username)),
             $users->groupBy(fn (User $user) => $this->normalize($user->name)),
         ];
     }
