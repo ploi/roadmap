@@ -13,6 +13,7 @@
         "graham-campbell/github": "^13",
         "guzzlehttp/guzzle": "^7.2",
         "intervention/image": "^3.11",
+        "knplabs/github-api": "3.17.0 as 3.16.1",
         "lara-zeus/spatie-translatable": "^2.0",
         "laravel/fortify": "*",
         "laravel/framework": "^12.0",
