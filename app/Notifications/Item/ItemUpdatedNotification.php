@@ -25,6 +25,10 @@ class ItemUpdatedNotification extends Notification implements ShouldQueue
 
     public function via($notifiable): array
     {
+        if (!$this->item->isVisibleFor($notifiable)) {
+            return [];
+        }
+
         return ['mail'];
     }
 

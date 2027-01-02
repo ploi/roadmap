@@ -62,10 +62,10 @@ class My extends Component implements HasTable, HasForms, HasActions
         }
 
         if ($this->type == 'commentedOn') {
-            return auth()->user()->commentedItems()->getQuery();
+            return auth()->user()->commentedItems()->visibleForCurrentUser()->getQuery();
         }
 
-        return auth()->user()->votedItems()->with('board.project')->latest('votes.created_at')->getQuery();
+        return auth()->user()->votedItems()->visibleForCurrentUser()->with('board.project')->latest('votes.created_at')->getQuery();
     }
 
     public function render()

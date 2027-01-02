@@ -3,6 +3,7 @@
 namespace App\Observers;
 
 use App\Models\User;
+use Xetaio\Mentions\Models\Mention;
 use App\Jobs\Items\RecalculateItemsVotes;
 
 class UserObserver
@@ -11,7 +12,12 @@ class UserObserver
     {
         dispatch(new RecalculateItemsVotes($user->items()->pluck('id')));
 
-        $user->mentions()->delete();
+        // The mentions relation on the user returns the comments themselves, which belong to other users.
+        Mention::query()
+            ->where('recipient_type', User::class)
+            ->where('recipient_id', $user->id)
+            ->delete();
+
         $user->votes()->delete();
         $user->comments()->delete();
         $user->userSocials()->delete();

@@ -7,6 +7,7 @@ use Throwable;
 use ResourceBundle;
 use App\Models\User;
 use Livewire\Component;
+use Illuminate\Support\Str;
 use Filament\Actions\Action;
 use Laravel\Fortify\Fortify;
 use Filament\Actions\BulkAction;
@@ -100,6 +101,7 @@ class Profile extends Component implements HasForms, HasTable, HasActions
                                 ->rules([
                                     'alpha_dash'
                                 ])
+                                ->mutateStateForValidationUsing(fn (?string $state) => Str::lower($state))
                                 ->unique(table: User::class, column: 'username', ignorable: auth()->user()),
                             TextInput::make('email')
                                 ->label(trans('auth.email'))

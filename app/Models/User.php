@@ -8,6 +8,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use App\Settings\GeneralSettings;
 use Laravel\Sanctum\HasApiTokens;
+use Illuminate\Support\Facades\Hash;
 use Filament\Models\Contracts\HasAvatar;
 use Illuminate\Notifications\Notifiable;
 use Filament\Models\Contracts\FilamentUser;
@@ -107,7 +108,9 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, MustVerif
 
     public function votedItems()
     {
-        return $this->hasManyThrough(Item::class, Vote::class, 'user_id', 'items.id', 'id', 'model_id');
+        return $this
+            ->hasManyThrough(Item::class, Vote::class, 'user_id', 'items.id', 'id', 'model_id')
+            ->where('votes.model_type', Item::class);
     }
 
     public function comments()
@@ -174,10 +177,48 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, MustVerif
         $vote->update(['subscribed' => !$vote->subscribed]);
     }
 
+    /**
+     * Remove everything that gives access to this account.
+     *
+     * The password is replaced instead of emptied, because AuthenticateSession only ends the open sessions of users
+     * that have a password.
+     */
+    public function revokeAccess(): void
+    {
+        $this->forceFill([
+            'password' => Hash::make(Str::random(60)),
+            'remember_token' => Str::random(60),
+            'two_factor_secret' => null,
+            'two_factor_recovery_codes' => null,
+            'two_factor_confirmed_at' => null,
+            'pending_email' => null,
+        ])->save();
+
+        $this->tokens()->delete();
+        $this->passkeys()->delete();
+    }
+
+    /**
+     * Mentions and profile links identify a user by username, so users with the same name each get their own.
+     */
+    private static function generateUniqueUsername(string $name): string
+    {
+        $baseUsername = Str::slug($name) ?: 'user';
+        $username = $baseUsername;
+        $suffix = 2;
+
+        while (self::query()->where('username', $username)->exists()) {
+            $username = "{$baseUsername}-{$suffix}";
+            $suffix++;
+        }
+
+        return $username;
+    }
+
     public static function booted()
     {
         static::creating(function (self $user) {
-            $user->username = Str::slug($user->name);
+            $user->username = self::generateUniqueUsername($user->name);
             $user->notification_settings = [
                 'receive_mention_notifications',
                 'receive_comment_reply_notifications',

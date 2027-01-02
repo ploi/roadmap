@@ -160,9 +160,17 @@ class Item extends Model
             return $query;
         }
 
-        return $query->where('private', 0)->where(function (Builder $query) {
+        return $query->where('items.private', 0)->where(function (Builder $query) {
             return $query->whereRelation('project', 'private', 0)->orWhereNull('items.project_id');
         });
+    }
+
+    /**
+     * The same rule as the visibleForCurrentUser scope, for a user that is not logged in (e.g. the receiver of a mail).
+     */
+    public function isVisibleFor(User $user): bool
+    {
+        return $user->hasAdminAccess() || (! $this->isPrivate() && ! $this->project?->private);
     }
 
     public function scopeForInbox($query)
