@@ -165,6 +165,14 @@ class Item extends Model
         });
     }
 
+    /**
+     * The same rule as the visibleForCurrentUser scope, for a user that is not logged in (e.g. the receiver of a mail).
+     */
+    public function isVisibleFor(User $user): bool
+    {
+        return $user->hasAdminAccess() || (! $this->isPrivate() && ! $this->project?->private);
+    }
+
     public function scopeForInbox($query)
     {
         return match (app(GeneralSettings::class)->getInboxWorkflow()) {

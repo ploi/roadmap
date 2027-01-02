@@ -54,6 +54,11 @@ class ItemObserver
     {
         $isDirty = false;
 
+        if ($item->isDirty('project_id')) {
+            // An already loaded relation still holds the previous project.
+            $item->unsetRelation('project');
+        }
+
         if ($item->isDirty('board_id') && $item->board) {
             ItemActivity::createForItem($item, ItemActivity::MovedToBoard, [
                 'board' => $item->board->title,

@@ -36,6 +36,10 @@ class CommentHasReplyNotification extends Notification implements ShouldQueue
             return [];
         }
 
+        if (!$this->comment->item?->isVisibleFor($notifiable)) {
+            return [];
+        }
+
         return ['mail'];
     }
 
