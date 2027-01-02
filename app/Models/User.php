@@ -8,6 +8,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use App\Settings\GeneralSettings;
 use Laravel\Sanctum\HasApiTokens;
+use Illuminate\Support\Facades\Hash;
 use Filament\Models\Contracts\HasAvatar;
 use Illuminate\Notifications\Notifiable;
 use Filament\Models\Contracts\FilamentUser;
@@ -174,6 +175,27 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, MustVerif
         }
 
         $vote->update(['subscribed' => !$vote->subscribed]);
+    }
+
+    /**
+     * Remove everything that gives access to this account.
+     *
+     * The password is replaced instead of emptied, because AuthenticateSession only ends the open sessions of users
+     * that have a password.
+     */
+    public function revokeAccess(): void
+    {
+        $this->forceFill([
+            'password' => Hash::make(Str::random(60)),
+            'remember_token' => Str::random(60),
+            'two_factor_secret' => null,
+            'two_factor_recovery_codes' => null,
+            'two_factor_confirmed_at' => null,
+            'pending_email' => null,
+        ])->save();
+
+        $this->tokens()->delete();
+        $this->passkeys()->delete();
     }
 
     /**

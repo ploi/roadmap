@@ -126,6 +126,11 @@ class LoginController extends Controller
         }
 
         if ($user && !$userSocial) {
+            // Anybody can register with this email address, so only the SSO user has proven to own it.
+            if (! $user->hasVerifiedEmail()) {
+                $user->revokeAccess();
+            }
+
             $user->userSocials()->create([
                 'name' => $social->getName(),
                 'provider' => 'sso',
