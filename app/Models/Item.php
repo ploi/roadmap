@@ -160,7 +160,7 @@ class Item extends Model
             return $query;
         }
 
-        return $query->where('private', 0)->where(function (Builder $query) {
+        return $query->where('items.private', 0)->where(function (Builder $query) {
             return $query->whereRelation('project', 'private', 0)->orWhereNull('items.project_id');
         });
     }

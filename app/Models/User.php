@@ -107,7 +107,9 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, MustVerif
 
     public function votedItems()
     {
-        return $this->hasManyThrough(Item::class, Vote::class, 'user_id', 'items.id', 'id', 'model_id');
+        return $this
+            ->hasManyThrough(Item::class, Vote::class, 'user_id', 'items.id', 'id', 'model_id')
+            ->where('votes.model_type', Item::class);
     }
 
     public function comments()
